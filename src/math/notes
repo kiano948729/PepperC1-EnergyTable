@@ -1,3 +1,17 @@
 consumption opslaan negatief?
-
 aansluiting edge->section?
+Richting meegeven voor morris bij edge, standaart richting aangeven in csv overide mogelijk
+batteries should store charge and be able to discharge
+
+Max:
+edge cases
+
+Kiano:
+ -lezers id geven zodat model weet welke nfc gecalled word
+ -output / input overleggen
+
+Point:
+ - can hold charge too
+
+StorePoint can hold set amount of charge
+

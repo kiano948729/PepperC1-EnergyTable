@@ -1,5 +1,4 @@
 #include <vector>
-#include <variant>
 #include <queue>
 #include <unordered_map>
 #include <algorithm>
@@ -78,7 +77,7 @@ ModelManager::ModelManager()
     }
 
     // define point that are nfcreaders, need to use the grid bc of lifetime
-    NfcOne = NfcPoint(&std::get<Point>(grid[1][2]));
+    NfcOne = NfcPoint(std::get<Point>(grid[1][2]));
 }
 std::vector<Point> ModelManager::getInbetween(Point startPoint, Point endPoint)
 {

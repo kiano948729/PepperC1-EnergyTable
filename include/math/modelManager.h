@@ -1,6 +1,7 @@
 #ifndef MODELMANAGER_H
 #define MODELMANAGER_H
 #include <array>
+#include <variant>
 
 struct Coordinates
 {
@@ -24,7 +25,7 @@ struct Point
     Point(int x, int y);
     Point();
 };
-struct NfcPoint
+struct NfcPoint : Point
 {
     Point *parent = nullptr;
 
