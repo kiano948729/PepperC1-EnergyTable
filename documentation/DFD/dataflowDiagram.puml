@@ -1,0 +1,53 @@
+@startuml energytable_dfd
+title PepperC1 EnergyTable - Data Flow Diagram
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam defaultTextAlignment center
+skinparam ArrowColor #34495E
+
+rectangle "RFID Tag" as TAG <<External Entity>>
+rectangle "RFID Antenna" as ANT <<Hardware>>
+rectangle "RFID Reader" as READER <<External Entity>>
+
+package "SLAVE ESP32" {
+    rectangle "RFIDManager\n\nUID + Antenna uitlezen" as RFID
+    rectangle "PepperBank\n\nReaders beheren" as BANK
+    rectangle "TagEventHandler\n\nEvents verwerken" as HANDLER
+    database "LittleFS\n tags.csv" as CSV
+    rectangle "MasterLink\n\nBerichten versturen" as LINK
+    rectangle "LinkCodec\n\nEncode + Checksum" as CODEC
+}
+
+rectangle "UART Communication\n115200 baud" as UART <<Communication>>
+
+package "MASTER ESP32" {
+    rectangle "SlaveLink\n\nBerichten ontvangen" as SLAVELINK
+    rectangle "LinkCodec\n\nDecode + Checksum" as DECODE
+    rectangle "MasterApp\n\nEvents verwerken" as APP
+    database "TagRegistry\n\nActuele tags" as REGISTRY
+    rectangle "Console\n\nStatus en output" as CONSOLE
+}
+
+TAG --> ANT : RFID-signaal
+ANT --> READER : Tag detecteren
+READER --> RFID : Serial data\nUID + antenna
+
+RFID --> BANK : RFIDEvent
+BANK --> HANDLER : Event ophalen
+
+HANDLER --> CSV : UID opzoeken /\nopslaan
+CSV --> HANDLER : Consumption + Generation
+
+HANDLER --> LINK : TagEvent
+LINK --> CODEC : EventMessage
+
+CODEC --> UART : Gecodeerd bericht
+UART --> SLAVELINK : UART-data
+SLAVELINK --> DECODE : Ontvangen frame
+DECODE --> APP : EventMessage
+
+APP --> REGISTRY : Tag toevoegen /\nverwijderen
+APP --> CONSOLE : Event + status
+
+@enduml
