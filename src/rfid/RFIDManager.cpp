@@ -48,39 +48,56 @@ void RFIDManager::update()
 
 void RFIDManager::processLine(String line)
 {
-    int pos = line.indexOf("UID: ");
-    if (pos < 0)
+    //UID uitlezen
+    int uidPos = line.indexOf("UID: ");
+
+    if (uidPos < 0)
         return;
 
-    String uid = line.substring(pos + 5);
-    int end = uid.indexOf(',');
+    String uid = line.substring(uidPos + 5);
 
-    if (end >= 0)
-        uid = uid.substring(0, end);
+    int uidEnd = uid.indexOf(',');
+
+    if (uidEnd >= 0)
+        uid = uid.substring(0, uidEnd);
 
     uid.trim();
 
     if (uid.isEmpty())
         return;
 
-    // Antenna uitlezen uit de RFID-reader.
+    //zoek antenna(hoofdletterongevoelig)
+    String lowerLine = line;
+    lowerLine.toLowerCase();
+
     uint8_t antenna = 0;
 
-    int antennaPos = line.indexOf("ANTENNA:");
+    int antennaPos = lowerLine.indexOf("antenna:");
+
     if (antennaPos >= 0)
     {
         String antennaText = line.substring(antennaPos + 8);
         antennaText.trim();
 
-        int antennaEnd = antennaText.indexOf(',');
-        if (antennaEnd >= 0)
-            antennaText = antennaText.substring(0, antennaEnd);
+        int antennaNumber = antennaText.toInt();
 
-        antenna = (uint8_t)antennaText.toInt();
+        if (antennaNumber >= 0 && antennaNumber <= 255)
+        {
+            antenna = (uint8_t)antennaNumber;
+        }
+    }
+
+    //debug informatie
+    Serial.println("[RFID PARSED] UID=" + uid + " | ANTENNA=" + String((unsigned int)antenna));
+
+    if (antennaPos < 0)
+    {
+        Serial.println("[RFID WARNING] Antenna niet gevonden!");
     }
 
     unsigned long now = millis();
 
+    //controleer of tag al bekend is
     for (int i = 0; i < tagCount; i++)
     {
         if (tags[i].uid == uid)
@@ -97,6 +114,7 @@ void RFIDManager::processLine(String line)
         }
     }
 
+    //nieuwe tag toevoegen
     if (tagCount >= MAX_TAGS)
         return;
 
