@@ -96,10 +96,10 @@ namespace
 
     bool decodeEvent(String *parts, int count, Link::Message &out)
     {
-        if (count != 7)
+        if (count != 8)
             return false;
 
-        uint32_t slaveId, pepper;
+        uint32_t slaveId, pepper, antenna;
 
         if (!parseUInt(parts[1], slaveId) || slaveId > 255 ||
             !parseUInt(parts[2], pepper) || pepper > 255)
@@ -115,11 +115,15 @@ namespace
         if (parts[4].length() == 0)
             return false;
 
+        if (!parseUInt(parts[7], antenna) || antenna > 255)
+            return false;
+
         out.event.slaveId = (uint8_t)slaveId;
         out.event.pepper = (uint8_t)pepper;
         out.event.uid = parts[4];
         out.event.consumption = parts[5];
         out.event.generation = parts[6];
+        out.event.antenna = (uint8_t)antenna;
         out.kind = Link::MessageKind::Event;
 
         return true;
@@ -171,6 +175,8 @@ String LinkCodec::encodeEvent(const Link::EventMessage &event)
     payload += sanitize(event.consumption);
     payload += Link::SEPARATOR;
     payload += sanitize(event.generation);
+    payload += Link::SEPARATOR;
+    payload += String((unsigned int)event.antenna);
 
     return frame(payload);
 }

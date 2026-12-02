@@ -28,8 +28,7 @@ void Console::event(const SlaveLink &link, const Link::EventMessage &event)
         text += "OBJECT ADDED: " + event.uid +
                 " | CONSUMPTION= " + event.consumption +
                 " | GENERATION= " + event.generation +
-                " | ANTENNA= " + event.antenna;
-                //moet nog even kijken voor type antenna    
+                " | ANTENNA= " + String((unsigned int)event.antenna);
     }
     else
     {

@@ -21,7 +21,7 @@ public:
     // Periodieke heartbeat.
     void update(uint32_t now);
 
-    void sendEvent(uint8_t pepper, Link::EventType type, const String &uid, const String &consumption, const String &generation, uint8_t &antenna);
+    void sendEvent(uint8_t pepper, Link::EventType type, const String &uid, const String &consumption, const String &generation, uint8_t antenna);
 
     // Regel die van de master komt (begint met '@').
     void handleLine(const String &line);

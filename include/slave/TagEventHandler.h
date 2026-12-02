@@ -18,7 +18,7 @@ public:
     // pepperNumber is 1-based.
     void handle(uint8_t pepperNumber, const char *pepperName, const RFIDEvent &event);
 
-    //meldt alle nu aanwezige tags opnieuw aan de master (na @SYNCREQ).
+    // meldt alle nu aanwezige tags opnieuw aan de master (na @SYNCREQ).
     void announcePresent(PepperBank &peppers);
 
 private:
@@ -27,5 +27,5 @@ private:
     MasterLink &link;
 
     void registerInCsv(const String &uid);
-    void sendToMaster(uint8_t pepperNumber, Link::EventType type, const String &uid);
+    void sendToMaster(uint8_t pepperNumber, Link::EventType type, const String &uid, uint8_t antenna);
 };
