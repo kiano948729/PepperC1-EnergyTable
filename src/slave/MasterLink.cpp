@@ -30,7 +30,7 @@ void MasterLink::sendHeartbeat(uint32_t now)
         stream->println(LinkCodec::encodeHeartbeat(heartbeat));
 }
 
-void MasterLink::sendEvent(uint8_t pepper, Link::EventType type, const String &uid, const String &consumption, const String &generation, uint8_t &antenna)
+void MasterLink::sendEvent(uint8_t pepper, Link::EventType type, const String &uid, const String &consumption, const String &generation, uint8_t antenna)
 {
     if (!stream)
         return;

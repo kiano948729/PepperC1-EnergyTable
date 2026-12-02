@@ -13,7 +13,8 @@ void TagEventHandler::handle(uint8_t pepperNumber, const char *pepperName, const
     sendToMaster(
         pepperNumber,
         event.added ? Link::EventType::Added : Link::EventType::Removed,
-        event.uid);
+        event.uid,
+        event.antenna);
 }
 
 void TagEventHandler::registerInCsv(const String &uid)
@@ -52,16 +53,15 @@ void TagEventHandler::registerInCsv(const String &uid)
     }
 }
 
-void TagEventHandler::sendToMaster(uint8_t pepperNumber, Link::EventType type, const String &uid)
+void TagEventHandler::sendToMaster(uint8_t pepperNumber, Link::EventType type, const String &uid, uint8_t antenna)
 {
     TagData data;
     data.uid = uid;
 
-    // Ook bij een verwijdering de bekende waardes meesturen.
     if (csv.isReady())
         csv.getTagData(uid, data);
 
-    link.sendEvent(pepperNumber, type, uid, data.consumption, data.generation);
+    link.sendEvent(pepperNumber, type, uid, data.consumption, data.generation, antenna);
 }
 
 void TagEventHandler::announcePresent(PepperBank &peppers)
@@ -74,6 +74,8 @@ void TagEventHandler::announcePresent(PepperBank &peppers)
         int count = peppers.presentUids(i, uids, MAX_PRESENT);
 
         for (int j = 0; j < count; j++)
-            sendToMaster((uint8_t)(i + 1), Link::EventType::Added, uids[j]);
+        {
+            sendToMaster((uint8_t)(i + 1), Link::EventType::Added, uids[j], 0);
+        }
     }
 }

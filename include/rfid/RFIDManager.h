@@ -6,6 +6,7 @@ struct RFIDEvent
 {
     String uid;
     bool added;
+    uint8_t antenna;
 };
 
 class RFIDManager
@@ -42,5 +43,5 @@ private:
     int eventWrite = 0;
 
     void processLine(String line);
-    void addEvent(const String &uid, bool added);
+    void addEvent(const String &uid, bool added, u_int8_t antenna);
 };

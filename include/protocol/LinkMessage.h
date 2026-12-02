@@ -43,8 +43,8 @@ namespace Link
         EventType type = EventType::Added;
         String uid;
         String consumption;
-        String generation;+
-        uint8_t antenna;
+        String generation;
+        uint8_t antenna = 0;
     };
 
     struct HeartbeatMessage

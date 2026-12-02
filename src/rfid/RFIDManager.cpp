@@ -41,7 +41,7 @@ void RFIDManager::update()
             now - tags[i].lastSeen >= REMOVE_TIMEOUT)
         {
             tags[i].present = false;
-            addEvent(tags[i].uid, false);
+            addEvent(tags[i].uid, false, 0);
         }
     }
 }
@@ -56,13 +56,28 @@ void RFIDManager::processLine(String line)
     int end = uid.indexOf(',');
 
     if (end >= 0)
-    {
         uid = uid.substring(0, end);
-    }
 
     uid.trim();
+
     if (uid.isEmpty())
         return;
+
+    // Antenna uitlezen uit de RFID-reader.
+    uint8_t antenna = 0;
+
+    int antennaPos = line.indexOf("ANTENNA:");
+    if (antennaPos >= 0)
+    {
+        String antennaText = line.substring(antennaPos + 8);
+        antennaText.trim();
+
+        int antennaEnd = antennaText.indexOf(',');
+        if (antennaEnd >= 0)
+            antennaText = antennaText.substring(0, antennaEnd);
+
+        antenna = (uint8_t)antennaText.toInt();
+    }
 
     unsigned long now = millis();
 
@@ -75,7 +90,7 @@ void RFIDManager::processLine(String line)
             if (!tags[i].present)
             {
                 tags[i].present = true;
-                addEvent(uid, true);
+                addEvent(uid, true, antenna);
             }
 
             return;
@@ -88,17 +103,17 @@ void RFIDManager::processLine(String line)
     tags[tagCount] = {uid, now, true};
     tagCount++;
 
-    addEvent(uid, true);
+    addEvent(uid, true, antenna);
 }
 
-void RFIDManager::addEvent(const String &uid, bool added)
+void RFIDManager::addEvent(const String &uid, bool added, uint8_t antenna)
 {
     int next = (eventWrite + 1) % (MAX_TAGS * 2);
 
     if (next == eventRead)
         return;
 
-    events[eventWrite] = {uid, added};
+    events[eventWrite] = {uid, added, antenna};
     eventWrite = next;
 }
 
