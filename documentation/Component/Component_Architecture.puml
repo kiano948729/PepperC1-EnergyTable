@@ -1,0 +1,95 @@
+@startuml
+title PepperC1 EnergyTable - Software Component Architecture
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+package "SLAVE ESP32" {
+
+    package "Application Layer" {
+        component "main.cpp" as SlaveMain
+        component "InputRouter" as InputRouter
+        component "TagEventHandler" as TagHandler
+    }
+
+    package "RFID Layer" {
+        component "PepperBank" as PepperBank
+        component "RFIDManager" as RFIDManager
+        component "SerialHandler" as SerialHandler
+    }
+
+    package "Storage Layer" {
+        component "CSVManager" as CSVManager
+        database "LittleFS\n tags.csv" as LittleFS
+    }
+
+    package "Communication Layer" {
+        component "MasterLink" as MasterLink
+        component "LinkCodec" as SlaveCodec
+        component "LinkPort" as LinkPort
+    }
+
+    package "Other Modules" {
+        component "PcSync" as PcSync
+        component "LedScene" as LedScene
+        component "LedManager" as LedManager
+    }
+}
+
+package "MASTER ESP32" {
+
+    package "Application Layer" {
+        component "MasterApp" as MasterApp
+        component "Console" as Console
+    }
+
+    package "Communication Layer" {
+        component "LinkManager" as LinkManager
+        component "SlaveLink" as SlaveLink
+        component "LinkCodec" as MasterCodec
+    }
+
+    package "Data Layer" {
+        component "TagRegistry" as TagRegistry
+    }
+}
+
+cloud "RFID Readers" as Readers
+cloud "UART Communication" as UART
+actor "Computer / Serial Monitor" as PC
+
+Readers --> RFIDManager : Serial data
+
+SlaveMain --> PepperBank
+SlaveMain --> TagHandler
+SlaveMain --> MasterLink
+SlaveMain --> InputRouter
+SlaveMain --> LedScene
+
+PepperBank --> RFIDManager
+TagHandler --> SerialHandler
+TagHandler --> CSVManager
+TagHandler --> MasterLink
+
+CSVManager --> LittleFS
+
+MasterLink --> SlaveCodec
+MasterLink --> LinkPort
+LinkPort --> UART
+
+InputRouter --> MasterLink
+InputRouter --> PcSync
+PcSync --> CSVManager
+PcSync --> PC
+
+LedScene --> LedManager
+
+UART --> SlaveLink
+SlaveLink --> MasterCodec
+LinkManager --> SlaveLink
+MasterApp --> LinkManager
+MasterApp --> TagRegistry
+MasterApp --> Console
+
+@enduml

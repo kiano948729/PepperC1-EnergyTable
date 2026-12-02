@@ -1,0 +1,79 @@
+
+@startuml
+title PepperC1 EnergyTable - RFID Scan Sequence
+
+autonumber
+
+actor "RFID Tag" as Tag
+participant "RFID Antenna" as Antenna
+participant "RFID Reader" as Reader
+
+box "Slave ESP32" #EAF2F8
+    participant "RFIDManager" as RFID
+    participant "PepperBank" as Bank
+    participant "TagEventHandler" as Handler
+    participant "CSVManager" as CSV
+    participant "MasterLink" as Link
+    participant "LinkCodec" as SlaveCodec
+end box
+
+participant "UART" as UART
+
+box "Master ESP32" #E8F8F5
+    participant "SlaveLink" as SlaveLink
+    participant "LinkCodec" as MasterCodec
+    participant "MasterApp" as App
+    participant "TagRegistry" as Registry
+    participant "Console" as Console
+end box
+
+Tag -> Antenna : RFID-signaal
+Antenna -> Reader : Tag detecteren
+
+Reader -> RFID : Serial data\nUID + antenna number
+
+RFID -> RFID : processLine()
+RFID -> RFID : UID en antenna uitlezen
+RFID -> RFID : RFIDEvent aanmaken
+
+RFID -> Bank : Event beschikbaar
+Bank -> Handler : getEvent()
+
+Handler -> Handler : handle()
+
+alt Nieuwe tag toegevoegd
+    Handler -> CSV : ensureTag(uid)
+    CSV --> Handler : UID opgeslagen / bestaat al
+    Handler -> CSV : getTagData(uid)
+    CSV --> Handler : Consumption + Generation
+else Tag verwijderd
+    note right of Handler
+      Verwijdering gebeurt na
+      REMOVE_TIMEOUT van 3000 ms.
+      Antenna wordt momenteel
+      als 0 doorgegeven.
+    end note
+end
+
+Handler -> Link : sendEvent()
+Link -> SlaveCodec : encodeEvent()
+SlaveCodec --> Link : Gecodeerd bericht
+
+Link -> UART : EventMessage versturen
+UART -> SlaveLink : Bericht ontvangen
+
+SlaveLink -> MasterCodec : decode()
+MasterCodec --> SlaveLink : EventMessage
+
+SlaveLink -> App : onEvent()
+
+alt Event = Added
+    App -> Registry : set()
+else Event = Removed
+    App -> Registry : remove()
+end
+
+App -> Console : event()
+Console --> App : Output weergeven
+
+@enduml
