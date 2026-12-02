@@ -112,3 +112,16 @@ bool RFIDManager::getEvent(RFIDEvent &event)
 
     return true;
 }
+
+int RFIDManager::getPresentUids(String *out, int maxCount) const
+{
+    int count = 0;
+
+    for (int i = 0; i < tagCount && count < maxCount; i++)
+    {
+        if (tags[i].present)
+            out[count++] = tags[i].uid;
+    }
+
+    return count;
+}

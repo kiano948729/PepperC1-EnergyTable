@@ -17,6 +17,9 @@ public:
     void update();
     bool getEvent(RFIDEvent &event);
 
+    // Vult 'out' met de UID's die nu aanwezig zijn; geeft het aantal terug.
+    int getPresentUids(String *out, int maxCount) const;
+
 private:
     static const int MAX_TAGS = 50;
     static const unsigned long REMOVE_TIMEOUT = 3000;
