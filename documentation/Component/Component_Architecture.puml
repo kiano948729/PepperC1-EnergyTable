@@ -1,16 +1,37 @@
+
 @startuml
-title PepperC1 EnergyTable - Software Component Architecture
+title PepperC1 EnergyTable - Component Architecture
 
 skinparam componentStyle rectangle
-skinparam shadowing false
 skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultTextAlignment center
+
+skinparam package {
+    BorderColor #566573
+}
+skinparam component {
+    BackgroundColor #EBF5FB
+    BorderColor #2874A6
+}
+skinparam database {
+    BackgroundColor #FCF3CF
+    BorderColor #B7950B
+}
+
+' =================================================
+' SLAVE ESP32
+' =================================================
 
 package "SLAVE ESP32" {
 
     package "Application Layer" {
-        component "main.cpp" as SlaveMain
+        component "main.cpp\nSetup & Loop" as SlaveMain
         component "InputRouter" as InputRouter
         component "TagEventHandler" as TagHandler
+        component "PcSync" as PcSync
+        component "LedScene" as LedScene
     }
 
     package "RFID Layer" {
@@ -21,21 +42,31 @@ package "SLAVE ESP32" {
 
     package "Storage Layer" {
         component "CSVManager" as CSVManager
-        database "LittleFS\n tags.csv" as LittleFS
+        database "LittleFS\n/tags.csv" as LittleFS
     }
 
     package "Communication Layer" {
         component "MasterLink" as MasterLink
-        component "LinkCodec" as SlaveCodec
         component "LinkPort" as LinkPort
     }
 
-    package "Other Modules" {
-        component "PcSync" as PcSync
-        component "LedScene" as LedScene
-        component "LedManager" as LedManager
+    package "LED Layer" {
+        component "SectionComets\nLedManager" as LedManager
     }
 }
+
+' =================================================
+' SHARED PROTOCOL
+' =================================================
+
+package "Shared Protocol" {
+    component "LinkCodec" as LinkCodec
+    component "LinkMessage" as LinkMessage
+}
+
+' =================================================
+' MASTER ESP32
+' =================================================
 
 package "MASTER ESP32" {
 
@@ -47,7 +78,7 @@ package "MASTER ESP32" {
     package "Communication Layer" {
         component "LinkManager" as LinkManager
         component "SlaveLink" as SlaveLink
-        component "LinkCodec" as MasterCodec
+        component "LineReader" as MasterReader
     }
 
     package "Data Layer" {
@@ -55,16 +86,26 @@ package "MASTER ESP32" {
     }
 }
 
-cloud "RFID Readers" as Readers
-cloud "UART Communication" as UART
-actor "Computer / Serial Monitor" as PC
+' =================================================
+' EXTERNAL SYSTEMS
+' =================================================
 
-Readers --> RFIDManager : Serial data
+package "External Systems" {
+    component "RFID Readers\n(Peppers)" as Readers
+    component "Computer\nPython csv_sync.py" as PC
+    database "PC CSV\n data/tags.csv" as PCCSV
+    component "UART Serial\n115200 baud" as UART
+    component "LED Strip\nNeoPixelBus" as LEDStrip
+}
+
+' =================================================
+' SLAVE RELATIONSHIPS
+' =================================================
 
 SlaveMain --> PepperBank
 SlaveMain --> TagHandler
-SlaveMain --> MasterLink
 SlaveMain --> InputRouter
+SlaveMain --> MasterLink
 SlaveMain --> LedScene
 
 PepperBank --> RFIDManager
@@ -74,22 +115,56 @@ TagHandler --> MasterLink
 
 CSVManager --> LittleFS
 
-MasterLink --> SlaveCodec
-MasterLink --> LinkPort
-LinkPort --> UART
-
-InputRouter --> MasterLink
 InputRouter --> PcSync
+InputRouter --> MasterLink
+
 PcSync --> CSVManager
-PcSync --> PC
+
+MasterLink --> LinkCodec
+MasterLink --> LinkPort
 
 LedScene --> LedManager
+LedManager --> LEDStrip
 
-UART --> SlaveLink
-SlaveLink --> MasterCodec
-LinkManager --> SlaveLink
+' =================================================
+' RFID INPUT
+' =================================================
+
+Readers --> RFIDManager : Serial RFID data
+
+' =================================================
+' MASTER / SLAVE COMMUNICATION
+' =================================================
+
+LinkPort <--> UART
+UART <--> SlaveLink
+
+SlaveLink --> LinkCodec
+SlaveLink --> MasterReader
+
+MasterReader --> SlaveLink : Parsed lines
+
+LinkCodec ..> LinkMessage
+MasterLink ..> LinkMessage
+SlaveLink ..> LinkMessage
+
+' =================================================
+' MASTER RELATIONSHIPS
+' =================================================
+
 MasterApp --> LinkManager
 MasterApp --> TagRegistry
 MasterApp --> Console
+
+LinkManager --> SlaveLink
+SlaveLink --> MasterApp : LinkListener callbacks
+
+' =================================================
+' PC SYNCHRONIZATION
+' =================================================
+
+PC <--> PCCSV : Read / Write CSV
+PC <--> PcSync : USB Serial\nHELLO / TAG / SET
+PcSync <--> LittleFS : Read / Update tags
 
 @enduml

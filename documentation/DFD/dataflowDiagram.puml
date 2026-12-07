@@ -1,53 +1,121 @@
-@startuml energytable_dfd
+
+@startuml
 title PepperC1 EnergyTable - Data Flow Diagram
 
 skinparam shadowing false
 skinparam componentStyle rectangle
 skinparam defaultTextAlignment center
 skinparam ArrowColor #34495E
+skinparam packageStyle rectangle
+
+' =================================================
+' EXTERNAL ENTITIES
+' =================================================
 
 rectangle "RFID Tag" as TAG <<External Entity>>
 rectangle "RFID Antenna" as ANT <<Hardware>>
-rectangle "RFID Reader" as READER <<External Entity>>
+rectangle "RFID Reader" as READER <<Hardware>>
+
+rectangle "Computer\nPython csv_sync.py" as PC <<External Entity>>
+database "PC CSV\n data/tags.csv" as PCCSV
+
+' =================================================
+' SLAVE ESP32
+' =================================================
 
 package "SLAVE ESP32" {
-    rectangle "RFIDManager\n\nUID + Antenna uitlezen" as RFID
-    rectangle "PepperBank\n\nReaders beheren" as BANK
-    rectangle "TagEventHandler\n\nEvents verwerken" as HANDLER
-    database "LittleFS\n tags.csv" as CSV
-    rectangle "MasterLink\n\nBerichten versturen" as LINK
-    rectangle "LinkCodec\n\nEncode + Checksum" as CODEC
+
+    rectangle "RFIDManager\n\nUID + Antenna uitlezen\nTag presence bijhouden" as RFID
+
+    rectangle "PepperBank\n\nReaders beheren\nEvents verzamelen" as BANK
+
+    rectangle "TagEventHandler\n\nTag events verwerken\nCSV registreren\nEvent doorsturen" as HANDLER
+
+    database "LittleFS\n/tags.csv\n\nUID\nConsumption\nGeneration" as CSV
+
+    rectangle "MasterLink\n\nEvents + Heartbeats\nSync requests verwerken" as SLAVELINK
+
+    rectangle "PcSync\n\nHELLO / SET verwerken\nTAG data verzenden" as PCSYNC
+
+    rectangle "InputRouter\n\nPC- en Master-commando's\nrouteren" as ROUTER
 }
 
-rectangle "UART Communication\n115200 baud" as UART <<Communication>>
+' =================================================
+' COMMUNICATION
+' =================================================
+
+rectangle "UART Communication\n115200 baud\n\nEvent / Heartbeat / SyncRequest" as UART
+
+' =================================================
+' MASTER ESP32
+' =================================================
 
 package "MASTER ESP32" {
-    rectangle "SlaveLink\n\nBerichten ontvangen" as SLAVELINK
-    rectangle "LinkCodec\n\nDecode + Checksum" as DECODE
-    rectangle "MasterApp\n\nEvents verwerken" as APP
-    database "TagRegistry\n\nActuele tags" as REGISTRY
-    rectangle "Console\n\nStatus en output" as CONSOLE
+
+    rectangle "SlaveLink\n\nUART ontvangen\nFrames controleren\nTimeout bewaken" as MASTERLINK
+
+    rectangle "LinkCodec\n\nDecode + Checksum" as CODEC
+
+    rectangle "MasterApp\n\nEvents verwerken\nLinkstatus beheren" as APP
+
+    database "TagRegistry\n\nActuele aanwezige tags" as REGISTRY
+
+    rectangle "Console\n\nEvents / Warnings\nSTATUS output" as CONSOLE
 }
 
-TAG --> ANT : RFID-signaal
+' =================================================
+' RFID DATA FLOW
+' =================================================
+
+TAG --> ANT : RFID signaal
 ANT --> READER : Tag detecteren
-READER --> RFID : Serial data\nUID + antenna
+READER --> RFID : Serial data\nUID + Antenna
 
 RFID --> BANK : RFIDEvent
-BANK --> HANDLER : Event ophalen
+BANK --> HANDLER : getEvent()
 
-HANDLER --> CSV : UID opzoeken /\nopslaan
+HANDLER --> CSV : ensureTag(uid)\nAlleen bij Added
 CSV --> HANDLER : Consumption + Generation
 
-HANDLER --> LINK : TagEvent
-LINK --> CODEC : EventMessage
+HANDLER --> SLAVELINK : EventMessage\nUID + Pepper + Type\nConsumption + Generation + Antenna
 
-CODEC --> UART : Gecodeerd bericht
-UART --> SLAVELINK : UART-data
-SLAVELINK --> DECODE : Ontvangen frame
-DECODE --> APP : EventMessage
+' =================================================
+' SLAVE TO MASTER
+' =================================================
 
-APP --> REGISTRY : Tag toevoegen /\nverwijderen
-APP --> CONSOLE : Event + status
+SLAVELINK --> UART : Encoded Event\nEncoded Heartbeat
+
+UART --> MASTERLINK : UART frame
+
+MASTERLINK --> CODEC : Frame
+CODEC --> MASTERLINK : Decoded Message
+
+MASTERLINK --> APP : Event callback
+APP --> REGISTRY : Added: set()\nRemoved: remove()
+
+APP --> CONSOLE : Event / Link status
+CONSOLE --> PC : Serial output
+
+MASTERLINK --> UART : SYNCREQ
+UART --> SLAVELINK : Sync request
+
+SLAVELINK --> HANDLER : Sync callback
+HANDLER --> BANK : Present UIDs opvragen
+BANK --> HANDLER : Aanwezige UID's
+
+HANDLER --> SLAVELINK : Added events opnieuw melden
+
+PC <--> PCCSV : CSV lezen / schrijven
+
+PC --> ROUTER : HELLO / SET commands
+ROUTER --> PCSYNC : Gerouteerde regels
+
+PCSYNC --> CSV : ensureTag() /\nupdateTagData()
+CSV --> PCSYNC : Opslagresultaat
+
+CSV --> PCSYNC : sendAll()
+PCSYNC --> ROUTER : SYNC_READY / TAG data\nSYNC_ERROR / SYNC_OK
+
+ROUTER --> PC : Serial response
 
 @enduml

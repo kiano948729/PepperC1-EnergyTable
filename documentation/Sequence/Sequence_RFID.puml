@@ -1,79 +1,210 @@
 
 @startuml
-title PepperC1 EnergyTable - RFID Scan Sequence
+title PepperC1 EnergyTable - RFID Event Sequence
 
 autonumber
+hide footbox
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
 
 actor "RFID Tag" as Tag
 participant "RFID Antenna" as Antenna
 participant "RFID Reader" as Reader
 
-box "Slave ESP32" #EAF2F8
+box "SLAVE ESP32" #EAF2F8
+
     participant "RFIDManager" as RFID
     participant "PepperBank" as Bank
     participant "TagEventHandler" as Handler
     participant "CSVManager" as CSV
-    participant "MasterLink" as Link
-    participant "LinkCodec" as SlaveCodec
+    database "LittleFS" as FS
+    participant "MasterLink" as SlaveLink
+
 end box
 
 participant "UART" as UART
 
-box "Master ESP32" #E8F8F5
-    participant "SlaveLink" as SlaveLink
-    participant "LinkCodec" as MasterCodec
+box "MASTER ESP32" #E8F8F5
+
+    participant "SlaveLink" as MasterLink
+    participant "LinkCodec" as Codec
     participant "MasterApp" as App
     participant "TagRegistry" as Registry
     participant "Console" as Console
+
 end box
 
-Tag -> Antenna : RFID-signaal
-Antenna -> Reader : Tag detecteren
+' =================================================
+' INITIAL CONNECTION / HEARTBEAT
+' =================================================
 
-Reader -> RFID : Serial data\nUID + antenna number
+== Connection initialization ==
+
+SlaveLink -> UART : Heartbeat (every 2000 ms)
+UART -> MasterLink : @HB frame
+
+MasterLink -> Codec : decode()
+Codec --> MasterLink : HeartbeatMessage
+
+MasterLink -> MasterLink : markAlive()
+
+MasterLink -> App : onLinkUp()
+App -> Registry : clearLink()
+
+MasterLink -> Codec : encodeSyncRequest()
+Codec --> MasterLink : @SYNCREQ frame
+
+MasterLink -> UART : SYNCREQ
+UART -> SlaveLink : Sync request
+
+SlaveLink -> Handler : syncCallback()
+Handler -> Bank : presentUids()
+Bank --> Handler : Currently present UIDs
+
+loop For each present UID
+    Handler -> CSV : getTagData(uid)
+    CSV -> FS : Read tags.csv
+    FS --> CSV : Stored tag data
+    CSV --> Handler : TagData
+
+    Handler -> SlaveLink : sendEvent(Added)
+    SlaveLink -> Codec : encodeEvent()
+    Codec --> SlaveLink : Encoded frame
+    SlaveLink -> UART : @EVT frame
+    UART -> MasterLink : Event frame
+
+    MasterLink -> Codec : decode()
+    Codec --> MasterLink : EventMessage
+    MasterLink -> App : onEvent()
+    App -> Registry : set()
+end
+
+' =================================================
+' RFID TAG DETECTION
+' =================================================
+
+== RFID tag detection ==
+
+Tag -> Antenna : RFID signal
+Antenna -> Reader : Detect tag
+
+Reader -> RFID : Serial data\nUID + Antenna number
 
 RFID -> RFID : processLine()
-RFID -> RFID : UID en antenna uitlezen
-RFID -> RFID : RFIDEvent aanmaken
+RFID -> RFID : Extract UID and antenna
+RFID -> RFID : Update lastSeen
 
-RFID -> Bank : Event beschikbaar
-Bank -> Handler : getEvent()
-
-Handler -> Handler : handle()
-
-alt Nieuwe tag toegevoegd
-    Handler -> CSV : ensureTag(uid)
-    CSV --> Handler : UID opgeslagen / bestaat al
-    Handler -> CSV : getTagData(uid)
-    CSV --> Handler : Consumption + Generation
-else Tag verwijderd
-    note right of Handler
-      Verwijdering gebeurt na
-      REMOVE_TIMEOUT van 3000 ms.
-      Antenna wordt momenteel
-      als 0 doorgegeven.
+alt New UID detected
+    RFID -> RFID : Create RFIDEvent(Added)
+else Previously removed UID detected again
+    RFID -> RFID : Set present = true
+    RFID -> RFID : Create RFIDEvent(Added)
+else UID already present
+    RFID -> RFID : Update lastSeen
+    note right of RFID
+        No new event is created.
     end note
 end
 
-Handler -> Link : sendEvent()
-Link -> SlaveCodec : encodeEvent()
-SlaveCodec --> Link : Gecodeerd bericht
+' =================================================
+' EVENT HANDLING
+' =================================================
 
-Link -> UART : EventMessage versturen
-UART -> SlaveLink : Bericht ontvangen
+== Event processing ==
 
-SlaveLink -> MasterCodec : decode()
-MasterCodec --> SlaveLink : EventMessage
+RFID -> Bank : Event available
+Bank -> Handler : handle(pepper, event)
 
-SlaveLink -> App : onEvent()
+Handler -> Handler : output.handleEvent()
 
 alt Event = Added
-    App -> Registry : set()
-else Event = Removed
-    App -> Registry : remove()
-end
 
-App -> Console : event()
-Console --> App : Output weergeven
+    Handler -> CSV : ensureTag(uid)
+
+    CSV -> FS : Check tags.csv
+
+    alt UID does not exist
+        FS --> CSV : UID not found
+        CSV -> FS : Append UID with empty values
+        FS --> CSV : Write result
+        CSV --> Handler : wasAdded = true
+    else UID already exists
+        FS --> CSV : UID found
+        CSV --> Handler : wasAdded = false
+    end
+
+    Handler -> CSV : getTagData(uid)
+    CSV -> FS : Read UID data
+    FS --> CSV : Consumption + Generation
+    CSV --> Handler : TagData
+
+    Handler -> Handler : Print TAG line\nfor PC synchronization
+
+else Event = Removed
+
+    note over RFID,Handler
+        RFIDManager generates Removed
+        after 3000 ms without detection.
+
+        The removal event uses antenna = 0.
+        The CSV record is not deleted.
+    end note
+
+end
+== Send event to Master ==
+
+Handler -> CSV : getTagData(uid)
+CSV -> FS : Read tags.csv
+FS --> CSV : TagData
+CSV --> Handler : Consumption + Generation
+
+Handler -> SlaveLink : sendEvent(pepper, type, uid, data)
+
+SlaveLink -> Codec : encodeEvent()
+Codec -> Codec : Build payload + XOR checksum
+Codec --> SlaveLink : Encoded frame
+
+SlaveLink -> UART : Send @EVT frame
+UART -> MasterLink : Receive frame
+
+MasterLink -> Codec : decode()
+Codec -> Codec : Validate checksum\nParse message
+
+alt Valid frame
+
+    Codec --> MasterLink : EventMessage
+
+    MasterLink -> MasterLink : markAlive()
+
+    MasterLink -> App : onEvent(link, event)
+
+    alt Event = Added
+
+        App -> Registry : set(link, pepper, uid,\nconsumption, generation)
+
+        alt Tag already registered
+            Registry -> Registry : Update existing data
+        else New registry entry
+            Registry -> Registry : Add TagEntry
+        end
+
+    else Event = Removed
+
+        App -> Registry : remove(link, pepper, uid)
+        Registry -> Registry : Remove matching entry
+
+    end
+
+    App -> Console : event(link, event)
+    Console -> Console : Print event information
+
+else Invalid frame
+
+    Codec --> MasterLink : Decode failed
+    MasterLink -> MasterLink : badFrames++
+
+end
 
 @enduml
