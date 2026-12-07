@@ -14,9 +14,13 @@ void MasterApp::begin()
     {
         const MasterConfig::LinkConfig &config = MasterConfig::LINKS[i];
 
+        String uartName = config.uart == MasterConfig::SOFTWARE_UART
+            ? String("SOFTWARE-SERIAL")
+            : "UART" + String((unsigned int)config.uart);
+
         console.info(
             "LINK " + String(config.name) +
-            ": UART" + String((unsigned int)config.uart) +
+            ": " + uartName +
             " RX=" + String((int)config.rx) +
             " TX=" + String((int)config.tx));
     }

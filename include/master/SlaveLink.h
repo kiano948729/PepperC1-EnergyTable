@@ -7,11 +7,11 @@
 
 struct LinkStats
 {
-    uint32_t frames = 0;      
+    uint32_t frames = 0;
     uint32_t events = 0;
     uint32_t heartbeats = 0;
-    uint32_t badFrames = 0;   //'@'-regels met foute checksum of inhoud
-    uint32_t ignoredLines = 0; //regels zonder '@' (debugtekst van de slave)
+    uint32_t badFrames = 0;    //'@'-regels met foute checksum of inhoud
+    uint32_t ignoredLines = 0; // regels zonder '@' (debugtekst van de slave)
 };
 
 class SlaveLink
@@ -37,7 +37,7 @@ private:
     size_t linkIndex;
     const MasterConfig::LinkConfig &config;
 
-    HardwareSerial *serial = nullptr;
+    Stream *serial = nullptr;
     LineReader reader;
     LinkListener *listener = nullptr;
     LinkStats linkStats;
