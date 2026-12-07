@@ -1,5 +1,6 @@
 #include "master/SlaveLink.h"
 #include "protocol/LinkCodec.h"
+#include <SoftwareSerial.h>
 
 SlaveLink::SlaveLink(size_t index, const MasterConfig::LinkConfig &config)
     : linkIndex(index), config(config), reader(256) {}
@@ -8,17 +9,35 @@ void SlaveLink::begin(LinkListener &newListener)
 {
     listener = &newListener;
 
+    if (config.uart == MasterConfig::SOFTWARE_UART)
+    {
+        // Software-serial: geen hardware-UART nodig.
+        EspSoftwareSerial::UART *soft = new EspSoftwareSerial::UART();
+        soft->begin(
+            MasterConfig::LINK_BAUD,
+            SWSERIAL_8N1,
+            config.rx,
+            config.tx,
+            false,
+            MasterConfig::LINK_RX_BUFFER);
+        serial = soft;
+        return;
+    }
+
+    HardwareSerial *hard;
+
     if (config.uart == 0)
     {
-        serial = &Serial; // UART0 bestaat al als Serial
+        hard = &Serial; // UART0 bestaat al als Serial
     }
     else
     {
-        serial = new HardwareSerial(config.uart);
+        hard = new HardwareSerial(config.uart);
     }
 
-    serial->setRxBufferSize(MasterConfig::LINK_RX_BUFFER);
-    serial->begin(MasterConfig::LINK_BAUD, SERIAL_8N1, config.rx, config.tx);
+    hard->setRxBufferSize(MasterConfig::LINK_RX_BUFFER);
+    hard->begin(MasterConfig::LINK_BAUD, SERIAL_8N1, config.rx, config.tx);
+    serial = hard;
 }
 
 void SlaveLink::poll(uint32_t now)

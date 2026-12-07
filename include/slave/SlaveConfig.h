@@ -2,8 +2,8 @@
 
 #include <Arduino.h>
 
-//sLAVE_ID komt uit platformio.ini (-DSLAVE_ID=1, 2, 3).
-//alle slaves hebben exact dezelfde bekabeling; alleen de ID verschilt.
+// sLAVE_ID komt uit platformio.ini (-DSLAVE_ID=1, 2, 3).
+// alle slaves hebben exact dezelfde bekabeling; alleen de ID verschilt.
 
 #ifndef SLAVE_ID
 #define SLAVE_ID 1
@@ -28,6 +28,8 @@ namespace SlaveConfig
 
     constexpr PepperPort PEPPERS[] = {
         {"PEPPER 1", {2, 16, 17}},
+        //let op voor dat je upload let op welke Dpin je gebruikt voor de connectie tussen de slave <-> pepper c1
+        //gebruik pinnen D18, D19 als er geen D16 en D17 beschikbaar is
     };
 
     constexpr size_t PEPPER_COUNT = sizeof(PEPPERS) / sizeof(PEPPERS[0]);
