@@ -156,7 +156,8 @@ std::vector<Edge> ModelManager::getElectricalFlow(Point startPoint, Point endPoi
     Edge prevEdge;
 
     int deltaGen = 0;
-
+    
+    //todo rewrite for morris
     for (Point &p : inbetween)
     {
         deltaGen += p.generation + p.consumption;

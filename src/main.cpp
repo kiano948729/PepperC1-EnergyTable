@@ -6,6 +6,8 @@
 #include "storage/CSVManager.h"
 #include "leds/LedManager.h"
 
+MathModel model;
+
 // Twee afzonderlijke UART-poorten
 HardwareSerial PepperSerial1(2);
 HardwareSerial PepperSerial2(1);
@@ -303,6 +305,8 @@ void loop()
 
   // Beide Peppers gebruiken dezelfde CSV.
   handlePepperEvents(rfid1, "PEPPER 1");
+  model.nfcone.nfcEnter(generation, consumption);
+  
   handlePepperEvents(rfid2, "PEPPER 2");
 
   leds.update();
