@@ -1,16 +1,30 @@
-#include "mathModelAlt.h"
+#include "mathAlt/mathModelAlt.h"
 
-seasons curSeason = seasons::summer;
-times curTime = times::day;
-
-pattern updateTable(){
-
+pattern updateTable(times *time, seasons *season)
+{
 }
-
-void recalculateTotalDraw(){
-    
+void onNfcEnter()
+{
 }
-
-void onNfcEnter(){
-
+void changeTime(times *time)
+{
+    if (&time == times::night)
+    {
+        time = times::day;
+    }
+    else if (&time == seasons::day)
+    {
+        time = seasons::night;
+    }
+}
+void changeSeason(seasons *season)
+{
+    if (&season == seasons::winter)
+    {
+        season = seasons::summer;
+    }
+    else if (&season == seasons::summer)
+    {
+        season = seasons::winter;
+    }
 }
