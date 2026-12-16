@@ -35,6 +35,8 @@ namespace MasterConfig
         {"SLAVE-3", 3, 0, 18, 19},
 #else
         {"SLAVE-3", 3, SOFTWARE_UART, 18, 19},
+        // {"SLAVE-4", 4, SOFTWARE_UART, 18, 19},
+
 #endif
     };
 

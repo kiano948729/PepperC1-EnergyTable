@@ -59,7 +59,7 @@ void SlaveLink::sendSyncRequest()
 
 void SlaveLink::handleLine(const String &line, uint32_t now)
 {
-    // Debugtekst van de slave (zonder '@') negeren we stilletjes.
+    // Debugtekst van de slave (zonder '@') negeren we
     if (line.indexOf(Link::START) < 0)
     {
         linkStats.ignoredLines++;
